@@ -76,7 +76,7 @@ File `etc/di.xml`:
 ```
 
 ### Scope and limitations
-The validators run on the `customer_save_before` event of the customer model in all areas (frontend, admin, REST, GraphQL, CLI). They are skipped when Magento sets the `ignore_validation_flag` (password reset, account confirmation, password hash upgrades), so existing customers with legacy data are not locked out.
+The validators run on the `customer_save_before` event of the customer model in all areas (frontend, admin, REST, GraphQL, CLI). They are skipped when Magento sets the `ignore_validation_flag` (password reset, account confirmation, password hash upgrades). They are also skipped while a customer changes their password (`AccountManagementInterface::changePassword()` and `changePasswordById()`), so existing customers with legacy data are not locked out.
 
 This pool is meant for data quality, not as a security control: it is bypassed by the customer import, by `saveAttribute()` calls and by saves without data changes.
 

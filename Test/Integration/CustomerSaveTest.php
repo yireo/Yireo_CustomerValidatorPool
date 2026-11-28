@@ -7,13 +7,16 @@ use Magento\Customer\Api\CustomerRepositoryInterface;
 use Magento\Customer\Api\Data\CustomerInterface;
 use Magento\Customer\Api\Data\CustomerInterfaceFactory;
 use Magento\Customer\Model\AccountManagement;
+use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\Validator\Exception as ValidatorException;
 use Magento\TestFramework\Helper\Bootstrap;
 use Magento\TestFramework\ObjectManager;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use Yireo\CustomerValidatorPool\Model\ValidationSkipState;
 use Yireo\CustomerValidatorPool\Observer\AddValidatorPool;
 use Yireo\CustomerValidatorPool\Validator\CustomerFirstNameLengthValidator;
+use Yireo\CustomerValidatorPool\Validator\CustomerValidatorInterface;
 use Yireo\CustomerValidatorPool\Validator\CustomerValidatorPool;
 
 /**
@@ -31,6 +34,7 @@ class CustomerSaveTest extends TestCase
         $objectManager = Bootstrap::getObjectManager();
         $this->assertInstanceOf(ObjectManager::class, $objectManager);
         $this->objectManager = $objectManager;
+        $this->setMinimumLength(1);
     }
 
     protected function tearDown(): void
@@ -84,14 +88,105 @@ class CustomerSaveTest extends TestCase
         $customerRepository->save($customer);
     }
 
-    private function setMinimumLength(int $minimumLength): void
+    public function testAccountConfirmationWorksForCustomerWithInvalidFirstName(): void
     {
-        $pool = new CustomerValidatorPool([
-            'first-name-length' => new CustomerFirstNameLengthValidator($minimumLength),
+        $customer = $this->getAccountManagement()->createAccount($this->getNewCustomer('Jan'), self::PASSWORD);
+        $customerRepository = $this->get(CustomerRepositoryInterface::class);
+        $customer = $customerRepository->getById((int)$customer->getId());
+        $customer->setConfirmation('confirmation-key');
+        $customerRepository->save($customer);
+
+        $this->setMinimumLength(5);
+
+        $customer = $this->getAccountManagement()->activate((string)$customer->getEmail(), 'confirmation-key');
+        $this->assertEmpty($customer->getConfirmation());
+    }
+
+    public function testFailedCreateAccountDoesNotPersistCustomer(): void
+    {
+        $this->setMinimumLength(5);
+        $customer = $this->getNewCustomer('Jan');
+
+        try {
+            $this->getAccountManagement()->createAccount($customer, self::PASSWORD);
+            $this->fail('Expected exception was not thrown');
+        } catch (ValidatorException) {
+            $this->addToAssertionCount(1);
+        }
+
+        $this->expectException(NoSuchEntityException::class);
+        $this->get(CustomerRepositoryInterface::class)->get((string)$customer->getEmail());
+    }
+
+    public function testCustomValidatorFromPoolIsApplied(): void
+    {
+        $customValidator = new class implements CustomerValidatorInterface {
+            public function validate(CustomerInterface $customer): bool
+            {
+                throw new ValidatorException(__('Custom validator rejected this customer'));
+            }
+        };
+
+        $this->setValidators([
+            'first-name-length' => new CustomerFirstNameLengthValidator(1),
+            'custom' => $customValidator,
         ]);
 
+        $this->expectException(ValidatorException::class);
+        $this->expectExceptionMessage('Custom validator rejected this customer');
+        $this->getAccountManagement()->createAccount($this->getNewCustomer('Janine'), self::PASSWORD);
+    }
+
+    public function testPasswordChangeWorksForCustomerWithInvalidFirstName(): void
+    {
+        $customer = $this->getAccountManagement()->createAccount($this->getNewCustomer('Jan'), self::PASSWORD);
+        $this->setMinimumLength(5);
+
+        $this->assertTrue($this->getAccountManagement()->changePasswordById(
+            (int)$customer->getId(),
+            self::PASSWORD,
+            'NewPassword456!'
+        ));
+        $this->assertTrue($this->getAccountManagement()->changePassword(
+            (string)$customer->getEmail(),
+            'NewPassword456!',
+            'OtherPassword789!'
+        ));
+    }
+
+    public function testValidationAppliesAgainAfterPasswordChange(): void
+    {
+        $customer = $this->getAccountManagement()->createAccount($this->getNewCustomer('Jan'), self::PASSWORD);
+        $this->setMinimumLength(5);
+        $this->getAccountManagement()->changePasswordById((int)$customer->getId(), self::PASSWORD, 'NewPassword456!');
+
+        $this->assertFalse($this->get(ValidationSkipState::class)->isSkipped());
+
+        $customerRepository = $this->get(CustomerRepositoryInterface::class);
+        $customer = $customerRepository->getById((int)$customer->getId());
+        $customer->setLastname('Changed');
+
+        $this->expectException(ValidatorException::class);
+        $customerRepository->save($customer);
+    }
+
+    private function setMinimumLength(int $minimumLength): void
+    {
+        $this->setValidators([
+            'first-name-length' => new CustomerFirstNameLengthValidator($minimumLength),
+        ]);
+    }
+
+    /**
+     * @param CustomerValidatorInterface[] $validators
+     */
+    private function setValidators(array $validators): void
+    {
+        $pool = new CustomerValidatorPool($validators);
+        $observer = new AddValidatorPool($pool, $this->get(ValidationSkipState::class));
+
         $this->objectManager->addSharedInstance($pool, CustomerValidatorPool::class);
-        $this->objectManager->addSharedInstance(new AddValidatorPool($pool), AddValidatorPool::class);
+        $this->objectManager->addSharedInstance($observer, AddValidatorPool::class);
     }
 
     /**

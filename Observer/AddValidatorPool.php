@@ -5,15 +5,18 @@ namespace Yireo\CustomerValidatorPool\Observer;
 use Magento\Customer\Model\Customer;
 use Magento\Framework\Event\Observer;
 use Magento\Framework\Event\ObserverInterface;
+use Yireo\CustomerValidatorPool\Model\ValidationSkipState;
 use Yireo\CustomerValidatorPool\Validator\CustomerValidatorPool;
 
 class AddValidatorPool implements ObserverInterface
 {
     /**
      * @param CustomerValidatorPool $customerValidatorPool
+     * @param ValidationSkipState $validationSkipState
      */
     public function __construct(
-        private readonly CustomerValidatorPool $customerValidatorPool
+        private readonly CustomerValidatorPool $customerValidatorPool,
+        private readonly ValidationSkipState $validationSkipState
     ) {
     }
 
@@ -28,7 +31,7 @@ class AddValidatorPool implements ObserverInterface
             return;
         }
 
-        if ($customerModel->getData('ignore_validation_flag')) {
+        if ($customerModel->getData('ignore_validation_flag') || $this->validationSkipState->isSkipped()) {
             return;
         }
 

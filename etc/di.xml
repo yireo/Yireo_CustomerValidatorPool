@@ -8,6 +8,10 @@
         </arguments>
     </type>
 
+    <type name="Magento\Customer\Api\AccountManagementInterface">
+        <plugin name="Yireo_CustomerValidatorPool::skipValidationOnPasswordChange" type="Yireo\CustomerValidatorPool\Plugin\SkipValidationOnPasswordChange"/>
+    </type>
+
     <type name="Yireo\CustomerValidatorPool\Validator\CustomerFirstNameLengthValidator">
         <arguments>
             <argument name="minimumLength" xsi:type="number">1</argument>
