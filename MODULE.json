@@ -25,8 +25,8 @@
     "components": [],
     "config": [],
     "tests": {
-        "unit": 12,
-        "integration": 7,
-        "functional": 0
+        "unit": 21,
+        "integration": 14,
+        "functional": 10
     }
 }
