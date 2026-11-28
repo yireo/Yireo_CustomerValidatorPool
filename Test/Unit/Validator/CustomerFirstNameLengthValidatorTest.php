@@ -15,6 +15,20 @@ class CustomerFirstNameLengthValidatorTest extends TestCase
         $this->assertTrue($validator->validate($this->getCustomer('Jane')));
     }
 
+    public function testLongerNamePasses(): void
+    {
+        $validator = new CustomerFirstNameLengthValidator(4);
+        $this->assertTrue($validator->validate($this->getCustomer('Janine')));
+    }
+
+    public function testEmptyStringFailsWithMinimumLength(): void
+    {
+        $validator = new CustomerFirstNameLengthValidator(1);
+        $this->expectException(Exception::class);
+        $this->expectExceptionMessage('First name should be 1 or more characters');
+        $validator->validate($this->getCustomer(''));
+    }
+
     public function testTooShortNameThrowsException(): void
     {
         $validator = new CustomerFirstNameLengthValidator(4);
