@@ -1,0 +1,18 @@
+{
+    "name": "yireo/customer-validator-pool-test-fixture",
+    "version": "1.0.0",
+    "description": "Test fixture for Yireo_CustomerValidatorPool: Sets the minimum length of the first name to 4 for the Playwright tests. Do not install in production.",
+    "type": "magento2-module",
+    "require": {
+        "yireo/customer-validator-pool": "*"
+    },
+    "license": "OSL-3.0",
+    "autoload": {
+        "files": [
+            "registration.php"
+        ],
+        "psr-4": {
+            "Yireo\\CustomerValidatorPoolTestFixture\\": ""
+        }
+    }
+}
