@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 10 December 2026
+### Fixed
+- Customers whose first name no longer passes the validators can change their password again (validators are skipped during changePassword() and changePasswordById())
+
 ## [1.0.0] - 27 November 2026
 ### Added
 - Pool of customer validators, configurable via DI, that runs on every customer save
